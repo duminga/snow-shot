@@ -26,8 +26,7 @@ jobs:
       - name: Install Qt 6.12.0 macOS kit
         run: |
           python3 -m aqt install-qt mac desktop 6.12.0 clang_64 \
-            --outputdir "$HOME/Qt" \
-            -m qtsvg
+            --outputdir "$HOME/Qt"
           echo "Qt6_DIR=$HOME/Qt/6.12.0/macos/lib/cmake/Qt6" >> "$GITHUB_ENV"
 
       - name: Bootstrap macOS toolchain and vcpkg dependencies
