@@ -48,7 +48,7 @@ jobs:
 
       - name: Bundle Qt frameworks, ad-hoc sign, and create DMG
         run: |
-          APP_PATH="$(find build/snow-shot-macos-arm64-performance -maxdepth 3 -name '*.app' -print -quit)"
+          APP_PATH="$(find build/snow-shot-macos-arm64-performance/snow_shot -maxdepth 2 -name '*.app' -print -quit)"
           test -n "$APP_PATH"
           "$HOME/Qt/6.12.0/macos/bin/macdeployqt" "$APP_PATH" -always-overwrite
           codesign --force --deep --sign - "$APP_PATH"
