@@ -29,6 +29,12 @@ jobs:
             --outputdir "$HOME/Qt"
           echo "Qt6_DIR=$HOME/Qt/6.12.0/macos/lib/cmake/Qt6" >> "$GITHUB_ENV"
 
+      - name: Cache .tools (vcpkg and native dependencies)
+        uses: actions/cache@v4
+        with:
+          path: .tools
+          key: macos-arm64-tools-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'cmake/vcpkg-overlay-ports/**', 'cmake/vcpkg-overlay-triplets/**', 'scripts/bootstrap-macos.sh') }}
+
       - name: Bootstrap macOS toolchain and vcpkg dependencies
         run: |
           chmod +x scripts/bootstrap-macos.sh scripts/build.sh
@@ -38,7 +44,8 @@ jobs:
         run: |
           scripts/build.sh snow-shot-macos-arm64-performance --skip-bootstrap \
             --target snow_shot \
-            --target snow-shot-macos-system-translation-tests
+            --target snow-shot-macos-system-translation-tests \
+            -- -DCMAKE_CXX_FLAGS="-fexperimental-library"
 
       - name: Run macOS system translation tests
         run: |
