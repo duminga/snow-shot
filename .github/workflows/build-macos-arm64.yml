@@ -36,8 +36,9 @@ jobs:
 
       - name: Build Snow Shot and macOS system translation tests
         run: |
-          scripts/build.sh snow-shot-macos-arm64-performance \
-            --target snow_shot snow-shot-macos-system-translation-tests
+          scripts/build.sh snow-shot-macos-arm64-performance --skip-bootstrap \
+            --target snow_shot \
+            --target snow-shot-macos-system-translation-tests
 
       - name: Run macOS system translation tests
         run: |
@@ -45,18 +46,18 @@ jobs:
             -R snow-shot-macos-system-translation-tests \
             --output-on-failure
 
-      - name: Bundle Qt frameworks and ad-hoc sign app
+      - name: Bundle Qt frameworks, ad-hoc sign, and create DMG
         run: |
           APP_PATH="$(find build/snow-shot-macos-arm64-performance -maxdepth 3 -name '*.app' -print -quit)"
           test -n "$APP_PATH"
           "$HOME/Qt/6.12.0/macos/bin/macdeployqt" "$APP_PATH" -always-overwrite
           codesign --force --deep --sign - "$APP_PATH"
           mkdir -p dist
-          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" dist/Snow-Shot-macos-arm64.zip
+          hdiutil create -volname "Snow Shot" -srcfolder "$APP_PATH" -ov -format UDZO dist/Snow-Shot-macos-arm64.dmg
 
-      - name: Upload macOS app artifact
+      - name: Upload macOS DMG artifact
         uses: actions/upload-artifact@v4
         with:
           name: snow-shot-macos-arm64
-          path: dist/Snow-Shot-macos-arm64.zip
+          path: dist/Snow-Shot-macos-arm64.dmg
           retention-days: 14
