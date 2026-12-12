@@ -157,8 +157,10 @@ class TranslationJob final : public QObject {
     TranslationJob(TranslationService& service, const QStringList& texts, QObject* owner);
     void prepare();
     void pump();
+    void pumpSystem();
     void prepareFastChunks();
     void pumpFast();
+    QString resolveSystemSourceLanguage(const QString& text) const;
     void publishState();
     void fail(const QString& error);
     void invalidateModel(const QString& id);

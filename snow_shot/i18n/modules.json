@@ -125,6 +125,7 @@
   "translation": [
     "FreeTranslation",
     "ScreenshotTranslationSettingsDialog",
+    "SystemTranslation",
     "TranslationLanguages",
     "TranslationPageWidget",
     "TranslationService",

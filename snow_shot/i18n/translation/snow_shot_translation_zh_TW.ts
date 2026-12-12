@@ -60,6 +60,29 @@
         </message>
     </context>
     <context>
+        <name>SystemTranslation</name>
+        <message>
+            <source>Offline translation language pack is not installed. Download the required languages in System Settings &gt; General &gt; Language &amp; Region &gt; Translation Languages.</source>
+            <translation>未安裝離線翻譯語言套件。請在「系統設定 &gt; 一般 &gt; 語言與地區 &gt; 翻譯語言」中下載所需語言。</translation>
+        </message>
+        <message>
+            <source>System translation failed.</source>
+            <translation>系統翻譯失敗。</translation>
+        </message>
+        <message>
+            <source>System translation failed: %1</source>
+            <translation>系統翻譯失敗：%1</translation>
+        </message>
+        <message>
+            <source>System translation requires macOS 15.0 or later.</source>
+            <translation>系統翻譯需要 macOS 15.0 或更高版本。</translation>
+        </message>
+        <message>
+            <source>macOS system translation does not support this language pair.</source>
+            <translation>macOS 系統翻譯不支援此語言對。</translation>
+        </message>
+    </context>
+    <context>
         <name>TranslationLanguages</name>
         <message>
             <source>Arabic</source>
@@ -249,6 +272,10 @@
     <context>
         <name>snow_shot::translation::TranslationJob</name>
         <message>
+            <source>System translation is unavailable</source>
+            <translation>系統翻譯無法使用</translation>
+        </message>
+        <message>
             <source>The model returned no content</source>
             <translation>模型未傳回內容</translation>
         </message>
@@ -278,6 +305,10 @@
         <message>
             <source>No translation services are available</source>
             <translation>沒有可用的翻譯服務</translation>
+        </message>
+        <message>
+            <source>System Translation</source>
+            <translation>系統翻譯</translation>
         </message>
         <message>
             <source>Translation service is unavailable</source>

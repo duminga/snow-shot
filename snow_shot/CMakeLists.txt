@@ -834,6 +834,7 @@ add_library(snow_shot_translation STATIC
     include/snow_shot/storage/accountsecretstore.h
     src/storage/accountsecretstore.cpp
     include/snow_shot/translation/freetranslation.h
+    include/snow_shot/translation/systemtranslation.h
     include/snow_shot/translation/translationservice.h
     include/snow_shot/translation/translationlanguages.h
     include/snow_shot/translation/translationlanguagecatalog.h
@@ -852,12 +853,22 @@ add_library(snow_shot_translation STATIC
     src/presentation/services/translationpagecontroller.cpp
 )
 if(WIN32)
+    target_sources(snow_shot_translation PRIVATE src/app/systemtranslation_stub.cpp)
     target_link_libraries(snow_shot_translation PRIVATE crypt32)
 elseif(APPLE)
-    target_sources(snow_shot_translation PRIVATE src/platform/macos/accountsecretstore.mm)
+    enable_language(Swift)
+    add_library(snow_shot_macos_system_translation_swift STATIC
+        src/platform/macos/systemtranslationbridge.swift)
+    target_link_libraries(snow_shot_macos_system_translation_swift PRIVATE
+        "-framework Translation" "-framework Foundation")
+    target_sources(snow_shot_translation PRIVATE
+        src/platform/macos/accountsecretstore.mm
+        src/platform/macos/systemtranslation.mm)
     target_compile_options(snow_shot_translation PRIVATE $<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>)
     target_link_libraries(snow_shot_translation PRIVATE
-        "-framework Security" "-framework Foundation" "-framework LocalAuthentication")
+        snow_shot_macos_system_translation_swift
+        "-framework Security" "-framework Foundation" "-framework LocalAuthentication"
+        "-framework Translation")
     if(SNOW_SHOT_BUILD_TESTS)
         add_executable(snow-shot-macos-account-secret-store-tests
             tests/macos_account_secret_store_tests.mm
@@ -871,6 +882,20 @@ elseif(APPLE)
         add_test(NAME snow-shot-macos-account-secret-store-tests
             COMMAND snow-shot-macos-account-secret-store-tests)
         set_tests_properties(snow-shot-macos-account-secret-store-tests PROPERTIES LABELS "unit;macos")
+
+        add_executable(snow-shot-macos-system-translation-tests
+            tests/macos_system_translation_tests.mm
+            src/platform/macos/systemtranslation.mm)
+        target_include_directories(snow-shot-macos-system-translation-tests PRIVATE include)
+        target_compile_options(snow-shot-macos-system-translation-tests PRIVATE
+            $<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>)
+        target_link_libraries(snow-shot-macos-system-translation-tests PRIVATE
+            Qt6::Core
+            snow_shot_macos_system_translation_swift
+            "-framework Foundation" "-framework Translation")
+        add_test(NAME snow-shot-macos-system-translation-tests
+            COMMAND snow-shot-macos-system-translation-tests)
+        set_tests_properties(snow-shot-macos-system-translation-tests PROPERTIES LABELS "unit;macos")
     endif()
 endif()
 snow_enable_unity_build(snow_shot_translation)

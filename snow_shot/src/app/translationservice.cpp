@@ -1,6 +1,7 @@
 #include "snow_shot/translation/translationservice.h"
 #include "snow_shot/translation/fasttranslation.h"
 #include "snow_shot/translation/freetranslation.h"
+#include "snow_shot/translation/systemtranslation.h"
 
 #include "snow_shot/translation/translationlanguages.h"
 #include "snow_shot/storage/configurationstore.h"
@@ -232,12 +233,19 @@ void TranslationService::publishModels(bool resolveSelection) {
         return;
     m_models = m_client->cachedChatModels();
     m_models.removeIf([](const auto& model) {
-        return model.id == freeTranslationId || model.id == fastTranslationId;
+        return model.id == freeTranslationId || model.id == fastTranslationId ||
+               model.id == systemTranslationId;
     });
     m_models.prepend({freeTranslationId, tr("Free translation"), false, freeTranslationId, false});
     if (m_fastAvailable)
         m_models.insert(
             1, {fastTranslationId, tr("Fast Translation"), false, fastTranslationId, false});
+    if (isSystemTranslationAvailable()) {
+        const int insertIndex = m_fastAvailable ? 2 : 1;
+        m_models.insert(
+            insertIndex,
+            {systemTranslationId, tr("System Translation"), false, systemTranslationId, false});
+    }
     // Select renders a header for each contiguous group. Keep custom and server general
     // models together while preserving their order within each translation category.
     std::stable_partition(m_models.begin(), m_models.end(), [](const auto& model) {
@@ -399,9 +407,13 @@ TranslationJob::~TranslationJob() {
 void TranslationJob::cancel() {
     ++m_generation;
     const auto requests = std::exchange(m_requests, {});
-    if (m_client != nullptr)
+    if (m_preferences.modelId == systemTranslationId) {
+        for (auto token : requests)
+            cancelSystemTranslation(token);
+    } else if (m_client != nullptr) {
         for (auto token : requests)
             m_client->cancel(token);
+    }
     m_freeTranslationJob.reset();
     if (busy()) {
         m_state = State::Cancelled;
@@ -447,9 +459,13 @@ void TranslationJob::retry() {
     }
     // Detect lazily so unchanged targets and empty jobs avoid joining and analyzing text.
     // A later retry can enable routing; its first detection still includes every original unit.
+    const bool needsSourceDetection =
+        m_preferences.modelId == systemTranslationId &&
+        (m_preferences.sourceLanguage.isEmpty() ||
+         m_preferences.sourceLanguage == QStringLiteral("auto"));
     if (hasPendingUnits && !m_languageDetectionAttempted &&
-        !m_preferences.secondaryTargetLanguage.isEmpty() &&
-        m_preferences.secondaryTargetLanguage != m_preferences.targetLanguage) {
+        (needsSourceDetection || (!m_preferences.secondaryTargetLanguage.isEmpty() &&
+                                  m_preferences.secondaryTargetLanguage != m_preferences.targetLanguage))) {
         QStringList sources;
         sources.reserve(m_units.size());
         for (const auto& unit : m_units)
@@ -480,6 +496,15 @@ void TranslationJob::prepare() {
                     [](const auto& unit) { return unit.state == State::Completed; })) {
         m_state = State::Completed;
         publishState();
+        return;
+    }
+    if (m_preferences.modelId == systemTranslationId) {
+        if (!isSystemTranslationAvailable()) {
+            fail(tr("System translation is unavailable"));
+            return;
+        }
+        m_state = State::Streaming;
+        pumpSystem();
         return;
     }
     if (m_preferences.modelId == fastTranslationId) {
@@ -619,6 +644,95 @@ void TranslationJob::pump() {
     if (m_requests.isEmpty()) {
         if (const auto job = std::exchange(m_freeTranslationJob, {}))
             m_client->finishFreeTranslationJob(*job);
+        m_state = std::any_of(m_units.cbegin(), m_units.cend(),
+                              [](const auto& unit) { return unit.state == State::Failed; })
+                      ? State::Failed
+                      : State::Completed;
+    }
+    if (generation == m_generation)
+        publishState();
+}
+
+QString TranslationJob::resolveSystemSourceLanguage(const QString& text) const {
+    if (!m_preferences.sourceLanguage.isEmpty() &&
+        m_preferences.sourceLanguage != QStringLiteral("auto")) {
+        return m_preferences.sourceLanguage;
+    }
+    if (m_service != nullptr && m_service->m_languageDetector) {
+        if (const auto detected = m_service->m_languageDetector(text);
+            detected.has_value() && !detected->languageCode.isEmpty()) {
+            return detected->languageCode;
+        }
+    }
+    if (m_detectedLanguage.has_value() && !m_detectedLanguage->languageCode.isEmpty()) {
+        return m_detectedLanguage->languageCode;
+    }
+    return m_effectiveTargetLanguage == QStringLiteral("en") ? QStringLiteral("zh-Hans")
+                                                             : QStringLiteral("en");
+}
+
+void TranslationJob::pumpSystem() {
+    if (m_state != State::Streaming)
+        return;
+    const auto generation = m_generation;
+    const QPointer<TranslationJob> guard(this);
+    for (int group = 0;
+         group < m_unitGroups.size() && m_requests.size() < 4 && !m_dispatchBlocked; ++group) {
+        const auto indices = m_unitGroups[group];
+        const auto& unit = m_units[indices.first()];
+        if (unit.state != State::Idle)
+            continue;
+        const QString sourceLanguage = resolveSystemSourceLanguage(unit.sourceText);
+        if (sourceLanguage == m_effectiveTargetLanguage) {
+            for (const int index : indices) {
+                m_units[index].text = unit.sourceText;
+                m_units[index].state = State::Completed;
+            }
+            for (const int index : indices) {
+                emit unitChanged(index);
+                if (!guard || generation != m_generation || m_state != State::Streaming)
+                    return;
+            }
+            continue;
+        }
+        for (const int index : indices) {
+            m_units[index].state = State::Streaming;
+            m_units[index].text.clear();
+        }
+        const quint64 token = startSystemTranslation(
+            unit.sourceText, sourceLanguage, m_effectiveTargetLanguage, this,
+            [this, generation, group, indices](const QString& translatedText,
+                                               const QString& errorText) {
+                if (generation != m_generation || !m_requests.remove(group))
+                    return;
+                const bool ok = errorText.isEmpty() && !translatedText.trimmed().isEmpty();
+                const QString effectiveError =
+                    !errorText.isEmpty() ? errorText : tr("The model returned no content");
+                for (const int index : indices) {
+                    if (ok)
+                        m_units[index].text = translatedText;
+                    m_units[index].state = ok ? State::Completed : State::Failed;
+                }
+                if (!ok && m_result.error.isEmpty())
+                    m_result.error = effectiveError;
+                const QPointer<TranslationJob> callbackGuard(this);
+                for (const int index : indices) {
+                    emit unitChanged(index);
+                    if (!callbackGuard || generation != m_generation)
+                        return;
+                }
+                pumpSystem();
+            });
+        if (token != 0) {
+            m_requests.insert(group, token);
+        } else {
+            for (const int index : indices)
+                m_units[index].state = State::Failed;
+            if (m_result.error.isEmpty())
+                m_result.error = tr("Translation request could not be prepared");
+        }
+    }
+    if (m_requests.isEmpty()) {
         m_state = std::any_of(m_units.cbegin(), m_units.cend(),
                               [](const auto& unit) { return unit.state == State::Failed; })
                       ? State::Failed

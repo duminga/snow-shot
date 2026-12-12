@@ -60,6 +60,29 @@
         </message>
     </context>
     <context>
+        <name>SystemTranslation</name>
+        <message>
+            <source>Offline translation language pack is not installed. Download the required languages in System Settings &gt; General &gt; Language &amp; Region &gt; Translation Languages.</source>
+            <translation>Языковой пакет для офлайн-перевода не установлен. Загрузите нужные языки в «Системные настройки &gt; Основные &gt; Язык и регион &gt; Языки перевода».</translation>
+        </message>
+        <message>
+            <source>System translation failed.</source>
+            <translation>Сбой системного перевода.</translation>
+        </message>
+        <message>
+            <source>System translation failed: %1</source>
+            <translation>Сбой системного перевода: %1</translation>
+        </message>
+        <message>
+            <source>System translation requires macOS 15.0 or later.</source>
+            <translation>Системный перевод требует macOS 15.0 или новее.</translation>
+        </message>
+        <message>
+            <source>macOS system translation does not support this language pair.</source>
+            <translation>Системный перевод macOS не поддерживает эту языковую пару.</translation>
+        </message>
+    </context>
+    <context>
         <name>TranslationLanguages</name>
         <message>
             <source>Arabic</source>
@@ -249,6 +272,10 @@
     <context>
         <name>snow_shot::translation::TranslationJob</name>
         <message>
+            <source>System translation is unavailable</source>
+            <translation>Системный перевод недоступен</translation>
+        </message>
+        <message>
             <source>The model returned no content</source>
             <translation>Модель не вернула содержимое</translation>
         </message>
@@ -278,6 +305,10 @@
         <message>
             <source>No translation services are available</source>
             <translation>Нет доступных сервисов перевода</translation>
+        </message>
+        <message>
+            <source>System Translation</source>
+            <translation>Системный перевод</translation>
         </message>
         <message>
             <source>Translation service is unavailable</source>

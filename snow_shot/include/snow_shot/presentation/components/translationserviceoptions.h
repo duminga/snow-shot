@@ -3,6 +3,7 @@
 
 #include "snow_shot/translation/fasttranslation.h"
 #include "snow_shot/translation/freetranslation.h"
+#include "snow_shot/translation/systemtranslation.h"
 #include "snow_shot/translation/translationlanguages.h"
 #include "widgets/select.h"
 
@@ -21,6 +22,9 @@ translationServiceOptions(const QVector<SnowShotChatModel>& models) {
         else if (model.id == translation::fastTranslationId)
             label = QCoreApplication::translate("snow_shot::translation::TranslationService",
                                                 "Fast Translation");
+        else if (model.id == translation::systemTranslationId)
+            label = QCoreApplication::translate("snow_shot::translation::TranslationService",
+                                                "System Translation");
         options.append({model.id, label, false, translation::translationModelGroup(model)});
     }
     return options;

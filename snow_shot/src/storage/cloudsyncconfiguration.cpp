@@ -50,7 +50,7 @@ QString builtInCloudTranslationId(const QString& id) {
     if (id == QStringLiteral("qwen3.8-flash") || id == QStringLiteral("qwen-mt-flash"))
         return QStringLiteral("ai-model");
     if (id == QStringLiteral("ai-model") || id == QStringLiteral("free-translation") ||
-        id == QStringLiteral("fast-translation"))
+        id == QStringLiteral("fast-translation") || id == QStringLiteral("system-translation"))
         return id;
     return {};
 }

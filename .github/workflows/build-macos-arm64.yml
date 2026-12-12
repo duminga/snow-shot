@@ -1,0 +1,63 @@
+name: Build macOS ARM64
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build-macos-arm64:
+    runs-on: macos-15
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout repository and submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install build dependencies
+        run: |
+          brew update
+          brew install cmake ninja pkg-config
+          python3 -m pip install --user --break-system-packages aqtinstall
+
+      - name: Install Qt 6.12.0 macOS kit
+        run: |
+          python3 -m aqt install-qt mac desktop 6.12.0 clang_64 \
+            --outputdir "$HOME/Qt" \
+            -m qtsvg
+          echo "Qt6_DIR=$HOME/Qt/6.12.0/macos/lib/cmake/Qt6" >> "$GITHUB_ENV"
+
+      - name: Bootstrap macOS toolchain and vcpkg dependencies
+        run: |
+          chmod +x scripts/bootstrap-macos.sh scripts/build.sh
+          scripts/bootstrap-macos.sh snow-shot-macos-arm64-performance
+
+      - name: Build Snow Shot and macOS system translation tests
+        run: |
+          scripts/build.sh snow-shot-macos-arm64-performance \
+            --target snow_shot snow-shot-macos-system-translation-tests
+
+      - name: Run macOS system translation tests
+        run: |
+          ctest --preset test-snow-shot-macos-arm64-performance \
+            -R snow-shot-macos-system-translation-tests \
+            --output-on-failure
+
+      - name: Bundle Qt frameworks and ad-hoc sign app
+        run: |
+          APP_PATH="$(find build/snow-shot-macos-arm64-performance -maxdepth 3 -name '*.app' -print -quit)"
+          test -n "$APP_PATH"
+          "$HOME/Qt/6.12.0/macos/bin/macdeployqt" "$APP_PATH" -always-overwrite
+          codesign --force --deep --sign - "$APP_PATH"
+          mkdir -p dist
+          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" dist/Snow-Shot-macos-arm64.zip
+
+      - name: Upload macOS app artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: snow-shot-macos-arm64
+          path: dist/Snow-Shot-macos-arm64.zip
+          retention-days: 14
