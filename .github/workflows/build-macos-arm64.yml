@@ -29,6 +29,11 @@ jobs:
             --outputdir "$HOME/Qt"
           echo "Qt6_DIR=$HOME/Qt/6.12.0/macos/lib/cmake/Qt6" >> "$GITHUB_ENV"
 
+      - name: Pin Rust 1.97.1 toolchain
+        run: |
+          rustup toolchain install 1.97.1 --profile minimal --component rustfmt,clippy
+          rustup default 1.97.1
+
       - name: Cache .tools (vcpkg and native dependencies)
         uses: actions/cache@v4
         with:
